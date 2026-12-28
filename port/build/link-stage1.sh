@@ -127,7 +127,7 @@ macos)
     "$macho_ld" -arch arm64 -platform_version macos "$minimum" "$sdk_version" -syslibroot "$sdk" \
       -pie -o "$output" -filelist "$objects" "$@" -lSystem -lobjc -lc++ -lz \
       -framework Cocoa -framework QuartzCore -framework Metal -framework CoreGraphics -framework CoreText \
-      -framework GameController -framework CoreHaptics -framework AudioUnit -framework AudioToolbox -framework CoreAudio
+      -framework GameController -framework CoreHaptics -framework AudioUnit -framework AudioToolbox -framework CoreAudio -framework Security
   }
   sdk_version=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["Version"])' "$sdk/SDKSettings.json")
   trial_flags=(--error-limit=0)
@@ -222,7 +222,7 @@ linux|android)
 esac
 
 # 1. Trial link.
-link "$out/trial" "${trial_flags[@]}" > "$out/trial.log" 2>&1 || true
+link "$out/trial" ${trial_flags[@]+"${trial_flags[@]}"} > "$out/trial.log" 2>&1 || true
 sed -n 's/^.*undefined symbol: //p' "$out/trial.log" | sort -u > "$out/undefined.txt"
 echo "link-stage1: $(wc -l < "$out/undefined.txt") undefined symbols"
 
