@@ -245,7 +245,8 @@ class LauncherController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let appSup = home + "/Library/Application Support/Halo3"
         let buildDir = appSup + "/build-macos"
         let binOut = appSup + "/halo3-bin"
-        let envPrefix = "export PATH=/opt/homebrew/opt/llvm/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin; "
+        let logFile = appSup + "/setup.log"
+        let envPrefix = "export PATH=/opt/homebrew/opt/llvm/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin; "
 
         selectBtn.isEnabled = false
         playBtn.isEnabled = false
@@ -254,39 +255,67 @@ class LauncherController: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         DispatchQueue.global(qos: .userInitiated).async {
             try? FileManager.default.createDirectory(atPath: appSup, withIntermediateDirectories: true)
+            try? "".write(toFile: logFile, atomically: true, encoding: .utf8)
 
-            self.setStatus("1/5 VERIFYING HOMEBREW BUILD TOOLS...")
-            _ = self.runShell(envPrefix + "brew install llvm lld cmake ninja odin spirv-cross >/dev/null 2>&1 || true; brew list --cask inkscape >/dev/null 2>&1 || brew install --cask inkscape >/dev/null 2>&1 || true; python3 -m pip install --break-system-packages pillow fonttools >/dev/null 2>&1 || true")
+            func fail(_ step: String) {
+                DispatchQueue.main.async {
+                    self.spinner.stopAnimation(nil)
+                    self.selectBtn.isEnabled = true
+                    self.statusLabel.textColor = .systemRed
+                    self.statusLabel.stringValue = "✖ FAILED AT " + step + " (see setup.log)"
+                }
+            }
+
+            self.setStatus("1/5 VERIFYING HOMEBREW & COMPILERS...")
+            let brewCheck = self.runShell(envPrefix + "command -v brew >/dev/null 2>&1 || exit 1; brew install llvm lld cmake ninja odin spirv-cross >> \"\(logFile)\" 2>&1; python3 -m pip install --break-system-packages pillow fonttools >> \"\(logFile)\" 2>&1 || true")
+            if brewCheck != 0 {
+                fail("STEP 1: INSTALL HOMEBREW FIRST (brew.sh)")
+                return
+            }
 
             let isDir = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
             if isDir {
+                self.setStatus("2/5 COPYING EXTRACTED DISC FOLDER...")
                 if url.path != outDir {
                     try? FileManager.default.removeItem(atPath: outDir)
-                    try? FileManager.default.copyItem(atPath: url.path, toPath: outDir)
+                    do {
+                        try FileManager.default.copyItem(atPath: url.path, toPath: outDir)
+                    } catch {
+                        fail("STEP 2: COPY DISC FOLDER")
+                        return
+                    }
                 }
-            } else if !FileManager.default.fileExists(atPath: outDir + "/maps/mainmenu.map") {
+            } else {
                 self.setStatus("2/5 EXTRACTING XBOX 360 ISO (~20s)...")
-                _ = self.runShell(envPrefix + "cd '\(repo)' && odin run port/tools/xiso -- extract '\(url.path)' '\(outDir)'")
+                try? FileManager.default.removeItem(atPath: outDir)
+                let rc = self.runShell(envPrefix + "odin build \"\(repo)/port/tools/xiso\" -o:speed -out:/tmp/h3_xiso >> \"\(logFile)\" 2>&1 && /tmp/h3_xiso extract \"\(url.path)\" \"\(outDir)\" >> \"\(logFile)\" 2>&1")
+                if rc != 0 || !FileManager.default.fileExists(atPath: outDir + "/default.xex") {
+                    fail("STEP 2: ISO EXTRACTION")
+                    return
+                }
             }
 
-            if !FileManager.default.fileExists(atPath: outDir + "/default.pe") {
-                self.setStatus("3/5 DECRYPTING DEFAULT.XEX -> DEFAULT.PE...")
-                _ = self.runShell(envPrefix + "cd '\(repo)' && odin run port/tools/xex2pe -- '\(outDir)/default.xex' '\(outDir)/default.pe'")
+            self.setStatus("3/5 DECRYPTING DEFAULT.XEX -> DEFAULT.PE...")
+            let peRc = self.runShell(envPrefix + "odin build \"\(repo)/port/tools/xex2pe\" -o:speed -out:/tmp/h3_xex2pe >> \"\(logFile)\" 2>&1 && /tmp/h3_xex2pe \"\(outDir)/default.xex\" \"\(outDir)/default.pe\" >> \"\(logFile)\" 2>&1")
+            if peRc != 0 || !FileManager.default.fileExists(atPath: outDir + "/default.pe") {
+                fail("STEP 3: XEX DECRYPTION")
+                return
             }
 
-            if !FileManager.default.fileExists(atPath: outDir + "/halo3_shaders_xenos.pack") {
-                self.setStatus("4/5 TRANSLATING XENOS SHADERS TO METAL 3.0...")
-                _ = self.runShell(envPrefix + "cd '\(repo)' && odin build port/tools/shaderpack -o:speed -out:/tmp/shaderpack && /tmp/shaderpack --xenos --xenos-abi 5 --all --executable '\(outDir)/default.pe' --maps-dir '\(outDir)/maps' --out '\(outDir)/halo3_shaders_xenos.pack'")
-            }
-
-            if !FileManager.default.fileExists(atPath: outDir + "/halo3_shaders_metal.archive") {
-                self.setStatus("4/5 BUILDING METAL MSL ARCHIVE...")
-                _ = self.runShell(envPrefix + "cd '\(repo)' && python3 port/tools/metal/shaders.py --pack '\(outDir)/halo3_shaders_xenos.pack' --msl-archive '\(outDir)/halo3_shaders_metal.archive'")
+            self.setStatus("4/5 TRANSLATING XENOS SHADERS TO METAL 3.0...")
+            let shRc = self.runShell(envPrefix + "odin build \"\(repo)/port/tools/shaderpack\" -o:speed -out:/tmp/h3_shaderpack >> \"\(logFile)\" 2>&1 && /tmp/h3_shaderpack --xenos --xenos-abi 5 --all --executable \"\(outDir)/default.pe\" --maps-dir \"\(outDir)/maps\" --out \"\(outDir)/halo3_shaders_xenos.pack\" >> \"\(logFile)\" 2>&1 && python3 \"\(repo)/port/tools/metal/shaders.py\" --pack \"\(outDir)/halo3_shaders_xenos.pack\" --msl-archive \"\(outDir)/halo3_shaders_metal.archive\" >> \"\(logFile)\" 2>&1")
+            if shRc != 0 || !FileManager.default.fileExists(atPath: outDir + "/halo3_shaders_metal.archive") {
+                fail("STEP 4: METAL SHADER GENERATION")
+                return
             }
 
             if !FileManager.default.fileExists(atPath: binOut) {
                 self.setStatus("5/5 COMPILING NATIVE APPLE SILICON ENGINE (2-4 MIN)...")
-                _ = self.runShell(envPrefix + "cd '\(repo)' && cmake -S '\(repo)/port/build' -B '\(buildDir)' -G Ninja --toolchain '\(repo)/port/build/toolchains/aarch64-apple-darwin.cmake' -DCMAKE_BUILD_TYPE=Release -DHALO3_RETAIL_PE='\(outDir)/default.pe' && ninja -C '\(buildDir)' halo3 && cp '\(buildDir)/halo3' '\(binOut)' && chmod +x '\(binOut)'")
+                let buildRc = self.runShell(envPrefix + "cmake -S \"\(repo)/port/build\" -B \"\(buildDir)\" -G Ninja --toolchain \"\(repo)/port/build/toolchains/aarch64-apple-darwin.cmake\" -DCMAKE_BUILD_TYPE=Release -DHALO3_RETAIL_PE=\"\(outDir)/default.pe\" >> \"\(logFile)\" 2>&1 && ninja -C \"\(buildDir)\" halo3 >> \"\(logFile)\" 2>&1 && cp \"\(buildDir)/halo3\" \"\(binOut)\" && chmod +x \"\(binOut)\"")
+                if buildRc != 0 || !FileManager.default.fileExists(atPath: binOut) {
+                    fail("STEP 5: ENGINE COMPILATION")
+                    return
+                }
             }
 
             DispatchQueue.main.async {
