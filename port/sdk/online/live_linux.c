@@ -355,6 +355,12 @@ failed:
 
 static void tls_load(void)
 {
+    if (load_tls_pair("/opt/homebrew/opt/openssl@3/lib/libssl.3.dylib", "/opt/homebrew/opt/openssl@3/lib/libcrypto.3.dylib"))
+        return;
+    if (load_tls_pair("/usr/local/opt/openssl@3/lib/libssl.3.dylib", "/usr/local/opt/openssl@3/lib/libcrypto.3.dylib"))
+        return;
+    if (load_tls_pair("libssl.3.dylib", "libcrypto.3.dylib"))
+        return;
     if (!load_tls_pair("libssl.so.3", "libcrypto.so.3"))
         load_tls_pair("libssl.so.1.1", "libcrypto.so.1.1");
 }

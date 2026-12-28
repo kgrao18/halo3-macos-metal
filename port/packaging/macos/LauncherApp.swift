@@ -270,7 +270,7 @@ class LauncherController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
 
             self.setStatus("1/5 VERIFYING HOMEBREW & COMPILERS...")
-            let brewCheck = self.runShell(envPrefix + "command -v brew >/dev/null 2>&1 || exit 1; brew install llvm lld cmake ninja odin spirv-cross >> \"\(logFile)\" 2>&1; python3 -m pip install --break-system-packages pillow fonttools >> \"\(logFile)\" 2>&1 || true")
+            let brewCheck = self.runShell(envPrefix + "command -v brew >/dev/null 2>&1 || exit 1; brew install llvm lld cmake ninja odin spirv-cross openssl@3 >> \"\(logFile)\" 2>&1; python3 -m pip install --break-system-packages pillow fonttools >> \"\(logFile)\" 2>&1 || true")
             if brewCheck != 0 {
                 fail("STEP 1: INSTALL HOMEBREW FIRST (brew.sh)")
                 return
