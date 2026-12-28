@@ -372,6 +372,7 @@ class LauncherController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         env["HALO3_DISC"] = discPath
         env["HALO3_SHADER_PACK"] = discPath + "/halo3_shaders_xenos.pack"
         env["HALO3_METAL_MSL_ARCHIVE"] = discPath + "/halo3_shaders_metal.archive"
+        if FileManager.default.fileExists(atPath: "/opt/homebrew/etc/openssl@3/cert.pem") { env["SSL_CERT_FILE"] = "/opt/homebrew/etc/openssl@3/cert.pem" }
         task.environment = env
         try? task.run()
         NSApplication.shared.terminate(nil)
