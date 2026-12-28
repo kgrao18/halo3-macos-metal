@@ -303,7 +303,7 @@ class LauncherController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
 
             self.setStatus("4/5 TRANSLATING XENOS SHADERS TO METAL 3.0...")
-            let shRc = self.runShell(envPrefix + "odin build \"\(repo)/port/tools/shaderpack\" -o:speed -out:/tmp/h3_shaderpack >> \"\(logFile)\" 2>&1 && /tmp/h3_shaderpack --xenos --xenos-abi 5 --all --executable \"\(outDir)/default.pe\" --maps-dir \"\(outDir)/maps\" --out \"\(outDir)/halo3_shaders_xenos.pack\" >> \"\(logFile)\" 2>&1 && python3 \"\(repo)/port/tools/metal/shaders.py\" --pack \"\(outDir)/halo3_shaders_xenos.pack\" --msl-archive \"\(outDir)/halo3_shaders_metal.archive\" >> \"\(logFile)\" 2>&1")
+            let shRc = self.runShell(envPrefix + "odin build \"\(repo)/port/tools/shaderpack\" -o:speed -out:/tmp/h3_shaderpack >> \"\(logFile)\" 2>&1 && /tmp/h3_shaderpack --xenos --xenos-abi 5 --all --executable \"\(outDir)/default.pe\" --maps-dir \"\(outDir)/maps\" --out \"\(outDir)/halo3_shaders_xenos.pack\" >> \"\(logFile)\" 2>&1 && python3 \"\(repo)/port/tools/metal/shaders.py\" --pack \"\(outDir)/halo3_shaders_xenos.pack\" --msl-only --output \"\(outDir)/halo3_shaders_metal.archive\" >> \"\(logFile)\" 2>&1")
             if shRc != 0 || !FileManager.default.fileExists(atPath: outDir + "/halo3_shaders_metal.archive") {
                 fail("STEP 4: METAL SHADER GENERATION")
                 return
