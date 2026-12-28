@@ -201,7 +201,10 @@ class LauncherController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if let res = Bundle.main.resourcePath {
             let bundledSrc = res + "/halo3-src"
             if FileManager.default.fileExists(atPath: bundledSrc + "/port/build/CMakeLists.txt") {
-                return bundledSrc
+                let linkPath = "/tmp/halo3-src"
+                try? FileManager.default.removeItem(atPath: linkPath)
+                try? FileManager.default.createSymbolicLink(atPath: linkPath, withDestinationPath: bundledSrc)
+                return linkPath
             }
         }
         return FileManager.default.homeDirectoryForCurrentUser.path + "/halo-3"
