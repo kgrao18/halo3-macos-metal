@@ -369,6 +369,7 @@ class LauncherController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let task = Process()
         task.executableURL = URL(fileURLWithPath: engineBinPath())
         var env = ProcessInfo.processInfo.environment
+        env["HALO3_DATA"] = appSup
         env["HALO3_DISC"] = discPath
         env["HALO3_SHADER_PACK"] = discPath + "/halo3_shaders_xenos.pack"
         env["HALO3_METAL_MSL_ARCHIVE"] = discPath + "/halo3_shaders_metal.archive"
